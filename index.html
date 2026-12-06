@@ -160,9 +160,47 @@ function checkAdmin(){let v=document.getElementById('adminInput').value.trim().t
 function setLock(lock){isEditing=!lock; document.body.className=lock?"locked":"editing"; document.getElementById('loginBtn').innerText=lock?"🔑":"🔓"; updateCount();}
 function compressImage(file,cb){if(!file)return; let r=new FileReader(); r.onload=function(e){let img=new Image(); img.onload=function(){let c=document.createElement('canvas'); let max=800; let w=img.width,h=img.height; if(w>max){h=h*max/w; w=max;} c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); cb(c.toDataURL('image/jpeg',0.7));}; img.src=e.target.result;}; r.readAsDataURL(file);}
 document.getElementById('adminInput').addEventListener('keydown',function(e){if(e.key==='Enter') checkAdmin();});
-loadPosts();
-var fb1=document.createElement('script'); fb1.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'; document.head.appendChild(fb1);
-fb1.onload=function(){var fb2=document.createElement('script'); fb2.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'; document.head.appendChild(fb2); fb2.onload=function(){var firebaseConfig={apiKey:"AIzaSyAizg-jDgQSyn-OPCrmnDCR3jhvHevLw",authDomain:"robert-adams-in-kannada.firebaseapp.com",projectId:"robert-adams-in-kannada",storageBucket:"robert-adams-in-kannada.firebasestorage.app"}; firebase.initializeApp(firebaseConfig); window.db=firebase.firestore(); setTimeout(function(){loadPosts();},800);};};
+// ಮೊದಲು Firebase ಲೋಡ್ ಆಗಲಿ; ನಂತರ Firestore ನಿಂದ ಹಳೆಯ ಪೋಸ್ಟ್‌ಗಳನ್ನು ಓದೋಣ.
+var fb1=document.createElement('script');
+fb1.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js';
+document.head.appendChild(fb1);
+
+fb1.onload=function(){
+  var fb2=document.createElement('script');
+  fb2.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js';
+  document.head.appendChild(fb2);
+
+  fb2.onload=function(){
+    var firebaseConfig={
+      apiKey:"AIzaSyBysB7M72fiuOQq6-pEJZXsVwhf3lStgmU",
+      authDomain:"sri-nudi.firebaseapp.com",
+      projectId:"sri-nudi",
+      storageBucket:"sri-nudi.firebasestorage.app",
+      messagingSenderId:"927605255264",
+      appId:"1:927605255264:web:8fe0b6276f05c52b8ae705",
+      measurementId:"G-GQLBMGL463"
+    };
+
+    try{
+      firebase.initializeApp(firebaseConfig);
+      window.db=firebase.firestore();
+      loadPosts();
+    }catch(error){
+      console.error("Firebase ಆರಂಭಿಸುವಲ್ಲಿ ತೊಂದರೆ:",error);
+      loadPosts();
+    }
+  };
+
+  fb2.onerror=function(){
+    console.error("Firestore SDK ಲೋಡ್ ಆಗಲಿಲ್ಲ.");
+    loadPosts();
+  };
+};
+
+fb1.onerror=function(){
+  console.error("Firebase SDK ಲೋಡ್ ಆಗಲಿಲ್ಲ.");
+  loadPosts();
+};
 </script>
 </body>
 </html>
