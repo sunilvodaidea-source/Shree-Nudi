@@ -40,10 +40,6 @@ body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;
 .post-tools .del-btn{color:#c00}
 .mega-btn{color:#0b7ac2!important;border-color:#0b7ac2!important}
 body.locked .post-tools, body.locked .add-btn, body.locked .new-post-box{display:none}
-#adminModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:99}
-#adminModal.open{display:flex}
-.modal-box{background:#fff;padding:20px;border-radius:14px;width:90%;max-width:320px;text-align:center}
-.modal-box button{padding:10px 18px;border:0;border-radius:10px;background:#0b7ac2;color:#fff;margin:6px;cursor:pointer;font-weight:700}
 @media(max-width:640px){body{overflow:auto}.topbar{padding-left:20px}.topbar h1{margin-left:10px}.top-info{flex-direction:column;align-items:center;gap:14px}.center{overflow:visible;height:auto}}
 </style>
 </head>
@@ -68,7 +64,6 @@ body.locked .post-tools, body.locked .add-btn, body.locked .new-post-box{display
 </div>
 
 <div class="center">
-  <!-- ಹೊಸ ಪೋಸ್ಟ್ ಬರೆಯುವ ಬಾಕ್ಸ್ (ಅಡ್ಮಿನ್‌ಗೆ ಮಾತ್ರ) -->
   <div class="post new-post-box">
     <div class="new" id="newPostText" contenteditable="true"></div>
     <div class="post-photo" id="newPostPreview"></div>
@@ -77,8 +72,6 @@ body.locked .post-tools, body.locked .add-btn, body.locked .new-post-box{display
       <button class="send-btn" onclick="publishPost()">ಪೋಸ್ಟ್ ಪ್ರಕಟಿಸಿ ➤</button>
     </div>
   </div>
-
-  <!-- ಎಲ್ಲಾ ಪೋಸ್ಟ್‌ಗಳು ಇಲ್ಲಿ ಲೋಡ್ ಆಗುತ್ತವೆ -->
   <div id="postsList"></div>
 </div>
 
@@ -89,12 +82,13 @@ body.locked .post-tools, body.locked .add-btn, body.locked .new-post-box{display
 
 <script>
 const firebaseConfig = {
-  apiKey: "AIzaSyDPUKlEZSqiwHWz9fk4SLpYHoi8Uozk9jg",
-  authDomain: "chinvata-veb-links.firebaseapp.com",
-  projectId: "chinvata-veb-links",
-  storageBucket: "chinvata-veb-links.firebasestorage.app",
-  messagingSenderId: "376527815315",
-  appId: "1:376527815315:web:1296074fb216f5baed0366"
+  apiKey: "AIzaSyBysB7M72fiuOQq6-pEJZXsVwhf3lStgmU",
+  authDomain: "sri-nudi.firebaseapp.com",
+  projectId: "sri-nudi",
+  storageBucket: "sri-nudi.firebasestorage.app",
+  messagingSenderId: "927605255264",
+  appId: "1:927605255264:web:8fe0b6276f05c52b8ae705",
+  measurementId: "G-GQLBMGL463"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -110,11 +104,15 @@ function isValidMegaFileUrl(url) {
   return /^https:\/\/mega\.nz\/(file|#!)/.test(url);
 }
 
+auth.onAuthStateChanged((user) => {
+  const isAdmin = Boolean(user && user.uid === ALLOWED_UID);
+  document.body.classList.toggle("locked", !isAdmin);
+  document.getElementById("loginBtn").textContent = isAdmin ? "🔓" : "🔑";
+});
+
 function toggleEdit() {
   if (auth.currentUser && auth.currentUser.uid === ALLOWED_UID) {
     auth.signOut().then(() => {
-      document.body.classList.add("locked");
-      document.getElementById("loginBtn").textContent = "🔑";
       alert("Logout ಆಯಿತು ದೊರೆ");
     });
     return;
@@ -125,8 +123,6 @@ function toggleEdit() {
   auth.signInWithPopup(provider)
     .then((result) => {
       if (result.user && result.user.uid === ALLOWED_UID) {
-        document.body.classList.remove("locked");
-        document.getElementById("loginBtn").textContent = "🔓";
         alert("Admin Login Success ದೊರೆ 😍");
       } else {
         alert("Admin Access ಇಲ್ಲ");
@@ -203,7 +199,6 @@ function publishPost() {
     return;
   }
 
-  // Firebase ನಲ್ಲಿ ಕೇವಲ MEGA ಲಿಂಕ್ ಮಾತ್ರ ಸೇವ್ (ಫೈಲ್/ಬೈಟ್ಸ್ ಅಲ್ಲ)
   db.collection("srinudi_posts").add({
     text: text,
     photo: pendingMegaUrl || "",
@@ -274,7 +269,7 @@ function loadPosts() {
     })
     .catch((err) => {
       list.innerHTML = "<p style='text-align:center;color:#c00'>ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ</p>";
-      console.error(err);
+      console.error("loadPosts error:", err.code, err.message);
     });
 }
 
