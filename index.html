@@ -256,6 +256,7 @@ async function loadPosts() {
   list.innerHTML = "<p style='text-align:center;color:#888'>ಲೋಡ್ ಆಗುತ್ತಿದೆ...</p>";
   const items = [];
 
+  // 1. ಹೊಸ ಪೋಸ್ಟ್‌ಗಳು (srinudi_posts)
   try {
     const newSnap = await db.collection("srinudi_posts").orderBy("createdAt", "desc").get();
     newSnap.forEach((doc) => {
@@ -265,12 +266,18 @@ async function loadPosts() {
     console.error("srinudi_posts error:", err.code, err.message);
   }
 
+  // 2. ಹಳೆಯ ಪೋಸ್ಟ್‌ಗಳು (posts/all ಒಳಗಿನ list ಅರೇ)
   try {
     const legacyDoc = await db.collection("posts").doc("all").get();
     if (legacyDoc.exists) {
       const data = legacyDoc.data() || {};
-      const keys = Object.keys(data).filter((k) => /^\d+$/.test(k)).sort((a, b) => Number(b) - Number(a));
-      keys.forEach((k) => items.push({ source: "legacy", id: k, ...data[k] }));
+      const legacyList = Array.isArray(data.list) ? [...data.list].reverse() : [];
+
+      legacyList.forEach((entry, idx) => {
+        if (entry && typeof entry === "object") {
+          items.push({ source: "legacy", id: `all_${idx}`, ...entry });
+        }
+      });
     }
   } catch (err) {
     console.error("posts/all error:", err.code, err.message);
@@ -304,7 +311,6 @@ async function loadPosts() {
     list.appendChild(card);
   });
 }
-
 loadPosts();
 </script>
 </body>
