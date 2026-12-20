@@ -256,7 +256,6 @@ async function loadPosts() {
   list.innerHTML = "<p style='text-align:center;color:#888'>ಲೋಡ್ ಆಗುತ್ತಿದೆ...</p>";
   const items = [];
 
-  // 1. ಹೊಸ ಪೋಸ್ಟ್‌ಗಳು (srinudi_posts)
   try {
     const newSnap = await db.collection("srinudi_posts").orderBy("createdAt", "desc").get();
     newSnap.forEach((doc) => {
@@ -266,36 +265,15 @@ async function loadPosts() {
     console.error("srinudi_posts error:", err.code, err.message);
   }
 
-  // 2. ಹಳೆಯ ಪೋಸ್ಟ್‌ಗಳು (posts ಕಲೆಕ್ಷನ್‌ನ ಎಲ್ಲಾ ಡಾಕ್ಯುಮೆಂಟ್‌ಗಳು)
   try {
-    const postsSnap = await db.collection("posts").get();
-    postsSnap.forEach((doc) => {
-      const data = doc.data();
-      if (!data) return;
-
-      // Array ಆಗಿದ್ದರೆ
-      if (Array.isArray(data.items)) {
-        data.items.forEach((entry, idx) => {
-          if (entry && typeof entry === "object") {
-            items.push({ source: "legacy", id: `${doc.id}_${idx}`, ...entry });
-          }
-        });
-      }
-
-      // Map / Object ಆಗಿದ್ದರೆ (0, 1, 2... ಅಥವಾ { text, photo, date, likes })
-      if (data.text || data.photo || data.date) {
-        items.push({ source: "legacy", id: doc.id, ...data });
-      }
-
-      Object.keys(data).forEach((k) => {
-        const val = data[k];
-        if (val && typeof val === "object" && ("text" in val || "photo" in val || "date" in val)) {
-          items.push({ source: "legacy", id: `${doc.id}_${k}`, ...val });
-        }
-      });
-    });
+    const legacyDoc = await db.collection("posts").doc("all").get();
+    if (legacyDoc.exists) {
+      const data = legacyDoc.data() || {};
+      const keys = Object.keys(data).filter((k) => /^\d+$/.test(k)).sort((a, b) => Number(b) - Number(a));
+      keys.forEach((k) => items.push({ source: "legacy", id: k, ...data[k] }));
+    }
   } catch (err) {
-    console.error("posts error:", err.code, err.message);
+    console.error("posts/all error:", err.code, err.message);
   }
 
   list.innerHTML = "";
@@ -309,7 +287,11 @@ async function loadPosts() {
       item,
       item.source === "new",
       item.source === "new"
-        ? () => db.collection("srinudi_posts").doc(item.id).update({ likes: (item.likes || 0) + 1 }).then(loadPosts)
+        ? () =>
+            db.collection("srinudi_posts")
+              .doc(item.id)
+              .update({ likes: firebase.firestore.FieldValue.increment(1) })
+              .then(loadPosts)
         : null,
       item.source === "new"
         ? () => {
@@ -321,39 +303,6 @@ async function loadPosts() {
     );
     list.appendChild(card);
   });
-}
-
-  list.innerHTML = "";
-    if (!items.length) {
-      list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
-      return;
-    }
-
-    items.forEach((item) => {
-      const card = renderPostCard(
-        item,
-        item.source === "new",
-        item.source === "new"
-          ? () =>
-              db.collection("srinudi_posts")
-                .doc(item.id)
-                .update({ likes: firebase.firestore.FieldValue.increment(1) })
-                .then(loadPosts)
-          : null,
-        item.source === "new"
-          ? () => {
-              if (confirm("ಈ ಪೋಸ್ಟ್ ಡಿಲೀಟ್ ಮಾಡಬೇಕೇ?")) {
-                db.collection("srinudi_posts").doc(item.id).delete().then(loadPosts);
-              }
-            }
-          : null
-      );
-      list.appendChild(card);
-    });
-  } catch (err) {
-    list.innerHTML = "<p style='text-align:center;color:#c00'>ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ</p>";
-    console.error("loadPosts error:", err.code, err.message);
-  }
 }
 
 loadPosts();
