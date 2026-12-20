@@ -28,7 +28,7 @@ body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;
 .post .new{min-height:100px;outline:none;white-space:pre-wrap;font-size:19px;line-height:1.8;border:1px solid #ccc;border-radius:12px;padding:14px;background:#fff;cursor:text}
 .post .new:empty:before{content:"ಇಲ್ಲಿ Post ಬರೆಯಿರಿ... ✍️";color:#999}
 .post .new:focus{border-color:#0b7ac2;box-shadow:0 0 0 2px rgba(11,122,194,.12)}
-.post-text{font-size:19px;line-height:1.8;white-space:pre-wrap;margin-bottom:10px}
+.post-text{font-size:19px;line-height:1.8;white-space:pre-wrap;margin-top:12px;margin-bottom:10px}
 .post-date{font-size:12px;color:#888;margin:6px 0 10px}
 .post-photo{margin-top:10px}
 .post-photo img{width:100%;max-height:500px;object-fit:contain;border-radius:10px;background:#f9f9f9}
@@ -260,10 +260,6 @@ function renderPostCard(item, canDelete, onLike, onDelete) {
     dateEl.textContent = item.createdAt.toDate().toLocaleString("kn-IN");
   }
 
-  const textEl = document.createElement("div");
-  textEl.className = "post-text";
-  textEl.textContent = item.text || "";
-
   const photoEl = document.createElement("div");
   photoEl.className = "post-photo";
   if (item.photo) {
@@ -272,6 +268,10 @@ function renderPostCard(item, canDelete, onLike, onDelete) {
     photoEl.appendChild(img);
     loadMegaPostPhoto(item.photo, img);
   }
+
+  const textEl = document.createElement("div");
+  textEl.className = "post-text";
+  textEl.textContent = item.text || "";
 
   const actionsEl = document.createElement("div");
   actionsEl.className = "actions";
@@ -301,7 +301,7 @@ function renderPostCard(item, canDelete, onLike, onDelete) {
     toolsEl.appendChild(delBtn);
   }
 
-  postDiv.append(dateEl, textEl, photoEl, actionsEl, cmtList, toolsEl);
+  postDiv.append(dateEl, photoEl, textEl, actionsEl, cmtList, toolsEl);
   return postDiv;
 }
 
