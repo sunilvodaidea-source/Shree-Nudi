@@ -24,23 +24,26 @@ body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;
 .corner-right{display:flex;justify-content:flex-end;align-items:flex-start;min-height:130px}
 .corner-right img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid #e5e5e5;background:#f9f9f9;display:none}
 .center{max-width:800px;margin:0 auto;overflow-y:auto;height:calc(100vh - 52px - 235px);padding:18px 20px;background:#fff}
-.post{background:#fff;padding:16px 0;margin-bottom:16px;border-bottom:1px solid #eee}
-.post .new{min-height:100px;outline:none;white-space:pre-wrap;font-size:19px;line-height:1.8;border:1px solid #ccc;border-radius:12px;padding:14px;background:#fff;cursor:text}
-.post .new:empty:before{content:"ಇಲ್ಲಿ Post ಬರೆಯಿರಿ... ✍️";color:#999}
-.post .new:focus{border-color:#0b7ac2;box-shadow:0 0 0 2px rgba(11,122,194,.12)}
-.post-text{font-size:19px;line-height:1.8;white-space:pre-wrap;margin-top:12px;margin-bottom:10px}
-.post-date{font-size:12px;color:#888;margin:6px 0 10px}
-.post-photo{margin-top:10px}
+.post{background:#fff;padding:16px 0;margin-bottom:16px;border-bottom:1px solid #eee;display:flex;flex-direction:column}
+.new-post-box{display:flex;flex-direction:column}
+.new-post-box .post-photo{order:1;margin-top:0;margin-bottom:12px}
+.new-post-box .new{order:2;min-height:100px;outline:none;white-space:pre-wrap;font-size:19px;line-height:1.8;border:1px solid #ccc;border-radius:12px;padding:14px;background:#fff;cursor:text}
+.new-post-box .new:empty:before{content:"ಇಲ್ಲಿ Post ಬರೆಯಿರಿ... ✍️";color:#999}
+.new-post-box .new:focus{border-color:#0b7ac2;box-shadow:0 0 0 2px rgba(11,122,194,.12)}
+.new-post-box .post-tools{order:3}
+.post-date{order:1;font-size:12px;color:#888;margin:6px 0 10px}
+.post-photo{order:2;margin-top:6px}
 .post-photo img{width:100%;max-height:500px;object-fit:contain;border-radius:10px;background:#f9f9f9}
-.actions{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.post-text{order:3;font-size:19px;line-height:1.8;white-space:pre-wrap;margin-top:12px;margin-bottom:10px}
+.actions{order:4;display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .like-btn{border:1px solid #ddd;background:#fff;padding:6px 14px;border-radius:20px;cursor:pointer}
-.post-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cmt-list{order:5;margin-top:10px}
+.cmt-list div{padding:6px 0;font-size:14px;border-bottom:1px solid #f5f5f5}
+.post-tools{order:6;display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .post-tools button{padding:8px 14px;border-radius:20px;cursor:pointer;border:1px solid #ddd;background:#fff;font-weight:600}
 .post-tools .send-btn{background:#0b7ac2;color:#fff;border-color:#0b7ac2}
 .post-tools .del-btn{color:#c00}
 .mega-btn{color:#0b7ac2!important;border-color:#0b7ac2!important}
-.cmt-list{margin-top:10px}
-.cmt-list div{padding:6px 0;font-size:14px;border-bottom:1px solid #f5f5f5}
 body.locked .post-tools, body.locked .new-post-box, body.locked #cornerBtn{display:none}
 @media(max-width:768px){body{overflow:auto}.topbar{padding-left:20px}.topbar h1{margin-left:10px}.top-info{grid-template-columns:1fr;justify-items:center;gap:14px}.corner-right{justify-content:center}.center{overflow:visible;height:auto}}
 </style>
@@ -72,8 +75,8 @@ body.locked .post-tools, body.locked .new-post-box, body.locked #cornerBtn{displ
 
 <div class="center">
   <div class="post new-post-box">
-    <div class="new" id="newPostText" contenteditable="true"></div>
     <div class="post-photo" id="newPostPreview"></div>
+    <div class="new" id="newPostText" contenteditable="true"></div>
     <div class="post-tools">
       <button class="mega-btn" onclick="attachMegaPhoto()">📎 MEGA ಫೋಟೋ</button>
       <button class="send-btn" onclick="publishPost()">ಪೋಸ್ಟ್ ಪ್ರಕಟಿಸಿ ➤</button>
