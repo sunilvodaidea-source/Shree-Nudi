@@ -323,7 +323,7 @@ async function loadPosts() {
   });
 }
 
-    list.innerHTML = "";
+  list.innerHTML = "";
     if (!items.length) {
       list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
       return;
@@ -334,7 +334,11 @@ async function loadPosts() {
         item,
         item.source === "new",
         item.source === "new"
-          ? () => db.collection("srinudi_posts").doc(item.id).update({ likes: (item.likes || 0) + 1 }).then(loadPosts)
+          ? () =>
+              db.collection("srinudi_posts")
+                .doc(item.id)
+                .update({ likes: firebase.firestore.FieldValue.increment(1) })
+                .then(loadPosts)
           : null,
         item.source === "new"
           ? () => {
