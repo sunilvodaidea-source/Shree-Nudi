@@ -11,8 +11,6 @@
 body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;color:#222;height:100vh;overflow:hidden}
 .topbar{height:52px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 60px;border-bottom:1px solid #eee}
 .topbar h1{font-size:22px;font-weight:700;margin-left:30px}
-.topbar-actions{display:flex;gap:8px;align-items:center}
-.topbar button{padding:7px 12px;border:1px solid #ddd;background:#fff;border-radius:20px;cursor:pointer;font-weight:600}
 .top-info{display:grid;grid-template-columns:240px 1fr 180px;align-items:center;gap:16px;max-width:1200px;margin:0 auto;padding:18px 20px 14px;background:#fff;border-bottom:1px solid #eee}
 .admin-left{text-align:center}
 .admin-left small{color:#000;font-weight:900;font-size:15px}
@@ -25,37 +23,21 @@ body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;
 .corner-right img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid #e5e5e5;background:#f9f9f9;display:none}
 .center{max-width:800px;margin:0 auto;overflow-y:auto;height:calc(100vh - 52px - 235px);padding:18px 20px;background:#fff}
 .post{background:#fff;padding:16px 0;margin-bottom:16px;border-bottom:1px solid #eee;display:flex;flex-direction:column}
-.new-post-box{display:flex;flex-direction:column}
-.new-post-box .post-photo{order:1;margin-top:0;margin-bottom:12px}
-.new-post-box .new{order:2;min-height:100px;outline:none;white-space:pre-wrap;font-size:19px;line-height:1.8;border:1px solid #ccc;border-radius:12px;padding:14px;background:#fff;cursor:text}
-.new-post-box .new:empty:before{content:"ಇಲ್ಲಿ Post ಬರೆಯಿರಿ... ✍️";color:#999}
-.new-post-box .new:focus{border-color:#0b7ac2;box-shadow:0 0 0 2px rgba(11,122,194,.12)}
-.new-post-box .post-tools{order:3}
 .post-date{order:1;font-size:12px;color:#888;margin:6px 0 10px}
 .post-photo{order:2;margin-top:6px}
 .post-photo img{width:100%;max-height:500px;object-fit:contain;border-radius:10px;background:#f9f9f9}
 .post-text{order:3;font-size:19px;line-height:1.8;white-space:pre-wrap;margin-top:12px;margin-bottom:10px}
 .actions{order:4;display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
-.like-btn{border:1px solid #ddd;background:#fff;padding:6px 14px;border-radius:20px;cursor:pointer}
+.like-btn{border:1px solid #ddd;background:#fff;padding:6px 14px;border-radius:20px;cursor:default}
 .cmt-list{order:5;margin-top:10px}
 .cmt-list div{padding:6px 0;font-size:14px;border-bottom:1px solid #f5f5f5}
-.post-tools{order:6;display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.post-tools button{padding:8px 14px;border-radius:20px;cursor:pointer;border:1px solid #ddd;background:#fff;font-weight:600}
-.post-tools .send-btn{background:#0b7ac2;color:#fff;border-color:#0b7ac2}
-.post-tools .del-btn{color:#c00}
-.mega-btn{color:#0b7ac2!important;border-color:#0b7ac2!important}
-body.locked .post-tools, body.locked .new-post-box, body.locked #cornerBtn{display:none}
 @media(max-width:768px){body{overflow:auto}.topbar{padding-left:20px}.topbar h1{margin-left:10px}.top-info{grid-template-columns:1fr;justify-items:center;gap:14px}.corner-right{justify-content:center}.center{overflow:visible;height:auto}}
 </style>
 </head>
-<body class="locked">
+<body class="slave locked">
 
 <div class="topbar">
   <h1>ಶ್ರೀ ನುಡಿ</h1>
-  <div class="topbar-actions">
-    <button id="cornerBtn" class="mega-btn" onclick="setCornerPhoto()">🖼️ Corner Photo</button>
-    <button id="loginBtn" onclick="toggleEdit()">🔑</button>
-  </div>
 </div>
 
 <div class="top-info">
@@ -74,69 +56,13 @@ body.locked .post-tools, body.locked .new-post-box, body.locked #cornerBtn{displ
 </div>
 
 <div class="center">
-  <div class="post new-post-box">
-    <div class="post-photo" id="newPostPreview"></div>
-    <div class="new" id="newPostText" contenteditable="true"></div>
-    <div class="post-tools">
-      <button class="mega-btn" onclick="attachMegaPhoto()">📎 MEGA ಫೋಟೋ</button>
-      <button class="send-btn" onclick="publishPost()">ಪೋಸ್ಟ್ ಪ್ರಕಟಿಸಿ ➤</button>
-    </div>
-  </div>
   <div id="postsList"></div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyCCBLc4g77ckZM72jMvYzClgZ8sODJsUsk",
-  authDomain: "shree-nudi.firebaseapp.com",
-  projectId: "shree-nudi",
-  storageBucket:  "shree-nudi.firebasestorage.app",
-  messagingSenderId: "647307346966",
-  appId: "1:647307346966:web:fa66f6750f75484f9ee137",
-  measurementId: "G-LRMRK36GBB"
-};
-
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
-const auth = firebase.auth();
-
-const ALLOWED_UID = "fmWpvhVpCoY5XoYpRxPJbWjElPf2";
-
-let pendingMegaUrl = "";
+const MASTER_ORIGIN = "https://sri-nudi.vercel.app";
+const API_BASE = MASTER_ORIGIN;
 const megaBlobCache = new Map();
-
-function isValidMegaFileUrl(url) {
-  return /^https:\/\/mega\.nz\/(file|#!)/.test(url);
-}
-
-auth.onAuthStateChanged((user) => {
-  const isAdmin = Boolean(user && user.uid === ALLOWED_UID);
-  document.body.classList.toggle("locked", !isAdmin);
-  document.getElementById("loginBtn").textContent = isAdmin ? "🔓" : "🔑";
-});
-
-function toggleEdit() {
-  if (auth.currentUser && auth.currentUser.uid === ALLOWED_UID) {
-    auth.signOut().then(() => alert("Logout ಆಯಿತು ದೊರೆ"));
-    return;
-  }
-  const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: "select_account" });
-  auth.signInWithPopup(provider)
-    .then((result) => {
-      if (result.user && result.user.uid === ALLOWED_UID) {
-        alert("Admin Login Success ದೊರೆ 😍");
-      } else {
-        alert("Admin Access ಇಲ್ಲ");
-        auth.signOut();
-      }
-    })
-    .catch((err) => alert("Login Error: " + err.message));
-}
 
 async function loadMegaPostPhoto(megaUrl, imgEl) {
   if (!megaUrl || !imgEl) return;
@@ -172,86 +98,7 @@ async function loadMegaPostPhoto(megaUrl, imgEl) {
   }
 }
 
-async function loadHeaderSettings() {
-  try {
-    const doc = await db.collection("settings").doc("header").get();
-    if (!doc.exists) return;
-    const data = doc.data() || {};
-    if (data.cornerPhoto) {
-      loadMegaPostPhoto(data.cornerPhoto, document.getElementById("cornerPhoto"));
-    }
-    if (data.sharadaPhoto) {
-      loadMegaPostPhoto(data.sharadaPhoto, document.getElementById("sharadaPhoto"));
-    }
-  } catch (err) {
-    console.error("Header settings error:", err);
-  }
-}
-
-async function setCornerPhoto() {
-  if (!auth.currentUser || auth.currentUser.uid !== ALLOWED_UID) {
-    alert("ಮೊದಲು Admin Login (🔑) ಆಗಿ ದೊರೆ.");
-    return;
-  }
-  const input = prompt("ಬಲಗಡೆ ಕಾರ್ನರ್ ಫೋಟೋಗೆ MEGA ಲಿಂಕ್ ಹಾಕಿ (ಖಾಲಿ ಬಿಟ್ಟರೆ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ):");
-  if (input === null) return;
-  const url = input.trim();
-  if (url && !isValidMegaFileUrl(url)) {
-    alert("ದಯವಿಟ್ಟು ಸರಿಯಾದ MEGA ಫೈಲ್ ಲಿಂಕ್ ಹಾಕಿ ದೊರೆ.");
-    return;
-  }
-  try {
-    await db.collection("settings").doc("header").set({ cornerPhoto: url }, { merge: true });
-    const imgEl = document.getElementById("cornerPhoto");
-    if (url) {
-      await loadMegaPostPhoto(url, imgEl);
-      alert("Corner ಫೋಟೋ ಅಪ್‌ಡೇಟ್ ಆಯಿತು ದೊರೆ 😍");
-    } else {
-      imgEl.removeAttribute("src");
-      imgEl.style.display = "none";
-      alert("Corner ಫೋಟೋ ತೆಗೆದುಹಾಕಲಾಗಿದೆ.");
-    }
-  } catch (err) {
-    alert("Error: " + err.message);
-  }
-}
-
-function attachMegaPhoto() {
-  const input = prompt("MEGA ಫೋಟೋ ಲಿಂಕ್ ಪೇಸ್ಟ್ ಮಾಡಿ (https://mega.nz/file/...):");
-  if (!input) return;
-  const url = input.trim();
-  if (!isValidMegaFileUrl(url)) {
-    alert("ದಯವಿಟ್ಟು ಸರಿಯಾದ MEGA ಫೈಲ್ ಲಿಂಕ್ ಹಾಕಿ.");
-    return;
-  }
-  pendingMegaUrl = url;
-  const preview = document.getElementById("newPostPreview");
-  preview.innerHTML = `<img alt="ಲೋಡ್ ಆಗುತ್ತಿದೆ...">`;
-  loadMegaPostPhoto(pendingMegaUrl, preview.querySelector("img"));
-}
-
-function publishPost() {
-  const textBox = document.getElementById("newPostText");
-  const text = textBox.innerText.trim();
-  if (!text && !pendingMegaUrl) {
-    alert("ದಯವಿಟ್ಟು ಪೋಸ್ಟ್ ಬರೆಯಿರಿ ಅಥವಾ MEGA ಫೋಟೋ ಲಿಂಕ್ ಸೇರಿಸಿ ದೊರೆ");
-    return;
-  }
-  db.collection("srinudi_posts").add({
-    text: text,
-    photo: pendingMegaUrl || "",
-    likes: 0,
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-  }).then(() => {
-    textBox.innerText = "";
-    document.getElementById("newPostPreview").innerHTML = "";
-    pendingMegaUrl = "";
-    alert("ಪೋಸ್ಟ್ (MEGA ಲಿಂಕ್ ಮಾತ್ರ) ಸೇವ್ ಆಯಿತು");
-    loadPosts();
-  }).catch((err) => alert("Error: " + err.message));
-}
-
-function renderPostCard(item, canDelete, onLike, onDelete) {
+function renderPostCard(item) {
   const postDiv = document.createElement("div");
   postDiv.className = "post";
 
@@ -259,8 +106,8 @@ function renderPostCard(item, canDelete, onLike, onDelete) {
   dateEl.className = "post-date";
   if (item.date) {
     dateEl.textContent = item.date;
-  } else if (item.createdAt && item.createdAt.toDate) {
-    dateEl.textContent = item.createdAt.toDate().toLocaleString("kn-IN");
+  } else if (item.createdAtMs) {
+    dateEl.textContent = new Date(Number(item.createdAtMs)).toLocaleString("kn-IN");
   }
 
   const photoEl = document.createElement("div");
@@ -281,7 +128,6 @@ function renderPostCard(item, canDelete, onLike, onDelete) {
   const likeBtn = document.createElement("button");
   likeBtn.className = "like-btn";
   likeBtn.textContent = `❤️ ${item.likes || 0}`;
-  if (onLike) likeBtn.onclick = onLike;
   actionsEl.appendChild(likeBtn);
 
   const cmtList = document.createElement("div");
@@ -294,79 +140,35 @@ function renderPostCard(item, canDelete, onLike, onDelete) {
     });
   }
 
-  const toolsEl = document.createElement("div");
-  toolsEl.className = "post-tools";
-  if (canDelete && onDelete) {
-    const delBtn = document.createElement("button");
-    delBtn.className = "del-btn";
-    delBtn.textContent = "🗑️ Delete";
-    delBtn.onclick = onDelete;
-    toolsEl.appendChild(delBtn);
-  }
-
-  postDiv.append(dateEl, photoEl, textEl, actionsEl, cmtList, toolsEl);
+  postDiv.append(dateEl, photoEl, textEl, actionsEl, cmtList);
   return postDiv;
 }
 
 async function loadPosts() {
   const list = document.getElementById("postsList");
   list.innerHTML = "<p style='text-align:center;color:#888'>ಲೋಡ್ ಆಗುತ್ತಿದೆ...</p>";
-  const items = [];
 
   try {
-    const newSnap = await db.collection("srinudi_posts").orderBy("createdAt", "desc").get();
-    newSnap.forEach((doc) => {
-      items.push({ source: "new", id: doc.id, ...doc.data() });
+    const res = await fetch(`${API_BASE}/api/posts`, { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Load ವಿಫಲವಾಯಿತು");
+
+    const items = Array.isArray(data.posts) ? data.posts : [];
+    list.innerHTML = "";
+    if (!items.length) {
+      list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
+      return;
+    }
+
+    items.forEach((item) => {
+      list.appendChild(renderPostCard(item));
     });
   } catch (err) {
-    console.error("srinudi_posts error:", err.code, err.message);
+    console.error("loadPosts error:", err);
+    list.innerHTML = "<p style='text-align:center;color:#c00'>ಪೋಸ್ಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ</p>";
   }
-
-  try {
-    const legacyDoc = await db.collection("posts").doc("all").get();
-    if (legacyDoc.exists) {
-      const data = legacyDoc.data() || {};
-      const legacyList = Array.isArray(data.list) ? [...data.list].reverse() : [];
-      legacyList.forEach((entry, idx) => {
-        if (entry && typeof entry === "object") {
-          items.push({ source: "legacy", id: `all_${idx}`, ...entry });
-        }
-      });
-    }
-  } catch (err) {
-    console.error("posts/all error:", err.code, err.message);
-  }
-
-  list.innerHTML = "";
-  if (!items.length) {
-    list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
-    return;
-  }
-
-  items.forEach((item) => {
-    const card = renderPostCard(
-      item,
-      item.source === "new",
-      item.source === "new"
-        ? () =>
-            db.collection("srinudi_posts")
-              .doc(item.id)
-              .update({ likes: firebase.firestore.FieldValue.increment(1) })
-              .then(loadPosts)
-        : null,
-      item.source === "new"
-        ? () => {
-            if (confirm("ಈ ಪೋಸ್ಟ್ ಡಿಲೀಟ್ ಮಾಡಬೇಕೇ?")) {
-              db.collection("srinudi_posts").doc(item.id).delete().then(loadPosts);
-            }
-          }
-        : null
-    );
-    list.appendChild(card);
-  });
 }
 
-loadHeaderSettings();
 loadPosts();
 </script>
 </body>
