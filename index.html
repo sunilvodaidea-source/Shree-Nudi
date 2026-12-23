@@ -91,20 +91,20 @@ body.locked .post-tools, body.locked .new-post-box, body.locked #cornerBtn{displ
 
 <script>
 const firebaseConfig = {
-  apiKey: "AIzaSyBysB7M72fiuOQq6-pEJZXsVwhf3lStgmU",
-  authDomain: "sri-nudi.firebaseapp.com",
-  projectId: "sri-nudi",
-  storageBucket: "sri-nudi.firebasestorage.app",
-  messagingSenderId: "927605255264",
-  appId: "1:927605255264:web:8fe0b6276f05c52b8ae705",
-  measurementId: "G-GQLBMGL463"
+  apiKey: "AIzaSyCCBLc4g77ckZM72jMvYzClgZ8sODJsUsk",
+  authDomain: "shree-nudi.firebaseapp.com",
+  projectId: "shree-nudi",
+  storageBucket:  "shree-nudi.firebasestorage.app",
+  messagingSenderId: "647307346966",
+  appId: "1:647307346966:web:fa66f6750f75484f9ee137",
+  measurementId: "G-LRMRK36GBB"
 };
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
 
-const ALLOWED_UID = "6EayAZ7ZVXbAAob3hUtCCxgD44h1";
+const ALLOWED_UID = "fmWpvhVpCoY5XoYpRxPJbWjElPf2";
 
 let pendingMegaUrl = "";
 const megaBlobCache = new Map();
@@ -221,7 +221,7 @@ function attachMegaPhoto() {
   if (!input) return;
   const url = input.trim();
   if (!isValidMegaFileUrl(url)) {
-    alert("ದಯವಿಟ್ಟು ಸರಿಯಾದ MEGA ಫೈಲ್ ಲಿಂಕ್ ಹಾಕಿ ದೊರೆ.");
+    alert("ದಯವಿಟ್ಟು ಸರಿಯಾದ MEGA ಫೈಲ್ ಲಿಂಕ್ ಹಾಕಿ.");
     return;
   }
   pendingMegaUrl = url;
@@ -246,7 +246,7 @@ function publishPost() {
     textBox.innerText = "";
     document.getElementById("newPostPreview").innerHTML = "";
     pendingMegaUrl = "";
-    alert("ಪೋಸ್ಟ್ (MEGA ಲಿಂಕ್ ಮಾತ್ರ) ಸೇವ್ ಆಯಿತು ದೊರೆ 😍");
+    alert("ಪೋಸ್ಟ್ (MEGA ಲಿಂಕ್ ಮಾತ್ರ) ಸೇವ್ ಆಯಿತು");
     loadPosts();
   }).catch((err) => alert("Error: " + err.message));
 }
