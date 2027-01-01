@@ -8,36 +8,71 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;color:#222;height:100vh;overflow:hidden}
-.topbar{height:52px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 60px;border-bottom:1px solid #eee}
-.topbar h1{font-size:22px;font-weight:700;margin-left:30px}
-.top-info{display:grid;grid-template-columns:240px 1fr 180px;align-items:center;gap:16px;max-width:1200px;margin:0 auto;padding:18px 20px 14px;background:#fff;border-bottom:1px solid #eee}
+body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;color:#222;min-height:100vh;display:flex;flex-direction:column}
+.topbar{height:56px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid #eee;gap:12px;position:sticky;top:0;z-index:20}
+.topbar h1{font-size:22px;font-weight:700}
+.auth-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.auth-user{font-size:13px;color:#444;font-weight:600}
+.btn{border:1px solid #d0d7de;background:#fff;color:#222;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit}
+.btn:hover{background:#f5f7fa}
+.btn-primary{background:#1a5fb4;color:#fff;border-color:#1a5fb4}
+.btn-primary:hover{background:#154c91}
+.btn-danger{background:#fff;color:#b42318;border-color:#fecdca}
+.btn-danger:hover{background:#fef3f2}
+
+.top-info{display:grid;grid-template-columns:240px 1fr 180px;align-items:center;gap:16px;width:100%;max-width:1200px;margin:0 auto;padding:18px 20px 14px;background:#fff;border-bottom:1px solid #eee}
 .admin-left{text-align:center}
 .admin-left small{color:#000;font-weight:900;font-size:15px}
 .admin-left h3{font-weight:900;font-size:20px;color:#000;margin:6px 0}
 .admin-left a{color:#1a5fb4;font-size:13px;word-break:break-all;text-decoration:none;font-weight:700}
 .sharada-center{text-align:center}
 .sharada-center .head{font-weight:700;font-size:22px;margin-bottom:10px}
-.sharada-center img{width:210px;height:150px;object-fit:cover;display:block;margin:0 auto;border-radius:8px}
+.sharada-center img{width:210px;height:150px;object-fit:cover;display:block;margin:0 auto;border-radius:8px;background:#f9f9f9}
 .corner-right{display:flex;justify-content:flex-end;align-items:flex-start;min-height:130px}
 .corner-right img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid #e5e5e5;background:#f9f9f9;display:none}
-.center{max-width:800px;margin:0 auto;overflow-y:auto;height:calc(100vh - 52px - 235px);padding:18px 20px;background:#fff}
-.post{background:#fff;padding:16px 0;margin-bottom:16px;border-bottom:1px solid #eee;display:flex;flex-direction:column}
-.post-date{order:1;font-size:12px;color:#888;margin:6px 0 10px}
-.post-photo{order:2;margin-top:6px}
+
+.admin-panel{display:none;max-width:800px;width:100%;margin:16px auto 0;padding:16px 20px;border:1px solid #d0d7de;border-radius:12px;background:#f8fafc}
+.admin-panel.active{display:block}
+.admin-panel h2{font-size:17px;margin-bottom:12px;color:#0f172a}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:4px;color:#334155}
+.field input,.field textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:15px;background:#fff}
+.field textarea{min-height:130px;resize:vertical;line-height:1.6}
+.panel-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.status-msg{font-size:13px;color:#1a5fb4;font-weight:600}
+
+.center{max-width:800px;width:100%;margin:0 auto;padding:18px 20px 48px;background:#fff;flex:1}
+.post{background:#fff;padding:18px 0;margin-bottom:14px;border-bottom:1px solid #eee;display:flex;flex-direction:column}
+.post-head{order:1;display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px}
+.post-date{font-size:12px;color:#777}
+.post-admin-btns{display:none;gap:8px}
+body.is-admin .post-admin-btns{display:flex}
+.post-photo{order:2;margin-top:4px}
 .post-photo img{width:100%;max-height:500px;object-fit:contain;border-radius:10px;background:#f9f9f9}
-.post-text{order:3;font-size:19px;line-height:1.8;white-space:pre-wrap;margin-top:12px;margin-bottom:10px}
-.actions{order:4;display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
-.like-btn{border:1px solid #ddd;background:#fff;padding:6px 14px;border-radius:20px;cursor:default}
+.post-text{order:3;font-size:19px;line-height:1.85;white-space:pre-wrap;margin-top:12px;margin-bottom:10px}
+.actions{order:4;display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.like-btn{border:1px solid #ddd;background:#fff;padding:6px 14px;border-radius:20px;cursor:pointer;font-family:inherit}
+.like-btn:hover{background:#fff5f5}
 .cmt-list{order:5;margin-top:10px}
 .cmt-list div{padding:6px 0;font-size:14px;border-bottom:1px solid #f5f5f5}
-@media(max-width:768px){body{overflow:auto}.topbar{padding-left:20px}.topbar h1{margin-left:10px}.top-info{grid-template-columns:1fr;justify-items:center;gap:14px}.corner-right{justify-content:center}.center{overflow:visible;height:auto}}
+
+@media(max-width:768px){
+  .topbar{padding:0 12px}
+  .topbar h1{font-size:19px}
+  .top-info{grid-template-columns:1fr;justify-items:center;gap:14px}
+  .corner-right{justify-content:center}
+}
 </style>
 </head>
-<body class="slave locked">
+<body class="locked">
 
 <div class="topbar">
   <h1>ಶ್ರೀ ನುಡಿ</h1>
+  <div class="auth-bar">
+    <span id="authUser" class="auth-user"></span>
+    <button id="loginBtn" class="btn btn-primary" type="button">Google ಲಾಗಿನ್</button>
+    <button id="logoutBtn" class="btn" type="button" style="display:none">ಲಾಗ್ ಔಟ್</button>
+  </div>
 </div>
 
 <div class="top-info">
@@ -55,19 +90,103 @@ body{font-family:"Noto Sans Kannada",system-ui,Arial,sans-serif;background:#fff;
   </div>
 </div>
 
+<section id="adminPanel" class="admin-panel" aria-label="ಅಡ್ಮಿನ್ ಬ್ಲಾಕ್">
+  <h2 id="formTitle">ಹೊಸ ಪೋಸ್ಟ್ ಪ್ರಕಟಿಸಿ</h2>
+  <input type="hidden" id="editPostId">
+  <div class="field">
+    <label for="postText">ಬರಹ (ಕನ್ನಡ)</label>
+    <textarea id="postText" placeholder="ಇಲ್ಲಿ ಬರಹವನ್ನು ಟೈಪ್ ಮಾಡಿ..."></textarea>
+  </div>
+  <div class="field">
+    <label for="postPhoto">ಫೋಟೋ ಲಿಂಕ್ (MEGA ಅಥವಾ ನೇರ URL — ಐಚ್ಛಿಕ)</label>
+    <input type="url" id="postPhoto" placeholder="https://mega.nz/file/... ಅಥವಾ https://...">
+  </div>
+  <div class="panel-actions">
+    <button id="savePostBtn" class="btn btn-primary" type="button">ಪ್ರಕಟಿಸಿ / ಸೇವ್ ಮಾಡಿ</button>
+    <button id="cancelEditBtn" class="btn" type="button" style="display:none">ರದ್ದುಮಾಡಿ</button>
+    <span id="panelStatus" class="status-msg"></span>
+  </div>
+
+  <hr style="margin:16px 0;border:none;border-top:1px solid #e2e8f0">
+  <h2>ಹೆಡರ್ ಫೋಟೋಗಳು (ಐಚ್ಛಿಕ)</h2>
+  <div class="field">
+    <label for="sharadaInput">ಶ್ರೀ ಶಾರದಾದೇವಿ ಫೋಟೋ URL</label>
+    <input type="url" id="sharadaInput" placeholder="https://...">
+  </div>
+  <div class="field">
+    <label for="cornerInput">ಬಲಗಡೆ ಕಾರ್ನರ್ ಫೋಟೋ URL</label>
+    <input type="url" id="cornerInput" placeholder="https://...">
+  </div>
+  <div class="panel-actions">
+    <button id="saveSettingsBtn" class="btn" type="button">ಸೆಟ್ಟಿಂಗ್ಸ್ ಸೇವ್ ಮಾಡಿ</button>
+  </div>
+</section>
+
 <div class="center">
   <div id="postsList"></div>
 </div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+// ನಿಮ್ಮ Firebase Web Config ಇಲ್ಲಿ ಹಾಕಿ
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID"
+};
+
+const ADMIN_EMAIL = "manjulachandumanjulachandu@gmail.com";
 const API_BASE = "";
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
+
+let currentUser = null;
+let isAdmin = false;
+let currentIdToken = "";
+let postsCache = [];
 const megaBlobCache = new Map();
+
+const loginBtn = document.getElementById("loginBtn");
+const logoutBtn = document.getElementById("logoutBtn");
+const authUserEl = document.getElementById("authUser");
+const adminPanel = document.getElementById("adminPanel");
+const panelStatus = document.getElementById("panelStatus");
+
+function setStatus(msg, isError = false) {
+  panelStatus.textContent = msg || "";
+  panelStatus.style.color = isError ? "#b42318" : "#1a5fb4";
+}
 
 function extractOrderKey(item) {
   const ms = Number(item?.createdAtMs ?? item?.created_at_ms ?? 0);
   if (Number.isFinite(ms) && ms > 0) return ms;
   const parsed = Date.parse(item?.createdAt || item?.date || "");
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatPostDate(item) {
+  const ms = extractOrderKey(item);
+  // 1/1/1970 ತಪ್ಪಿಸಲು: 1971 ಕ್ಕಿಂತ ಹಳೆಯ timestamp ಇದ್ದರೆ ಸರಣಿ ಕ್ರಮ ತೋರಿಸಿ
+  if (!ms || ms < 31536000000) {
+    const m = String(item?.id || "").match(/(\d+)$/);
+    return m ? `ಸರಣಿ #${Number(m[1]) + 1}` : "ಸಂಗ್ರಹ ಬರಹ";
+  }
+  return item.date || new Date(ms).toLocaleString("kn-IN");
+}
+
+async function authHeaders(extra = {}) {
+  const headers = { ...extra };
+  if (currentUser) {
+    currentIdToken = await currentUser.getIdToken();
+    headers.Authorization = `Bearer ${currentIdToken}`;
+  }
+  return headers;
 }
 
 async function loadMegaPostPhoto(megaUrl, imgEl) {
@@ -104,17 +223,49 @@ async function loadMegaPostPhoto(megaUrl, imgEl) {
   }
 }
 
+function applyHeaderPhotos(settings = {}) {
+  const sharadaImg = document.getElementById("sharadaPhoto");
+  const cornerImg = document.getElementById("cornerPhoto");
+  if (settings.sharadaPhoto) {
+    sharadaImg.src = settings.sharadaPhoto;
+    sharadaImg.style.display = "block";
+  }
+  if (settings.cornerPhoto) {
+    cornerImg.src = settings.cornerPhoto;
+    cornerImg.style.display = "block";
+  }
+  document.getElementById("sharadaInput").value = settings.sharadaPhoto || "";
+  document.getElementById("cornerInput").value = settings.cornerPhoto || "";
+}
+
 function renderPostCard(item) {
   const postDiv = document.createElement("div");
   postDiv.className = "post";
 
+  const headEl = document.createElement("div");
+  headEl.className = "post-head";
+
   const dateEl = document.createElement("div");
   dateEl.className = "post-date";
-  if (item.date) {
-    dateEl.textContent = item.date;
-  } else if (item.createdAtMs) {
-    dateEl.textContent = new Date(Number(item.createdAtMs)).toLocaleString("kn-IN");
-  }
+  dateEl.textContent = formatPostDate(item);
+
+  const adminBtns = document.createElement("div");
+  adminBtns.className = "post-admin-btns";
+
+  const editBtn = document.createElement("button");
+  editBtn.className = "btn";
+  editBtn.type = "button";
+  editBtn.textContent = "ಎಡಿಟ್";
+  editBtn.addEventListener("click", () => startEditPost(item));
+
+  const delBtn = document.createElement("button");
+  delBtn.className = "btn btn-danger";
+  delBtn.type = "button";
+  delBtn.textContent = "ಅಳಿಸಿ";
+  delBtn.addEventListener("click", () => deletePost(item.id));
+
+  adminBtns.append(editBtn, delBtn);
+  headEl.append(dateEl, adminBtns);
 
   const photoEl = document.createElement("div");
   photoEl.className = "post-photo";
@@ -133,7 +284,9 @@ function renderPostCard(item) {
   actionsEl.className = "actions";
   const likeBtn = document.createElement("button");
   likeBtn.className = "like-btn";
+  likeBtn.type = "button";
   likeBtn.textContent = `❤️ ${item.likes || 0}`;
+  likeBtn.addEventListener("click", () => likePost(item.id, likeBtn));
   actionsEl.appendChild(likeBtn);
 
   const cmtList = document.createElement("div");
@@ -146,44 +299,19 @@ function renderPostCard(item) {
     });
   }
 
-  postDiv.append(dateEl, photoEl, textEl, actionsEl, cmtList);
+  postDiv.append(headEl, photoEl, textEl, actionsEl, cmtList);
   return postDiv;
 }
 
-async function loadPosts() {
-  const list = document.getElementById("postsList");
-  list.innerHTML = "<p style='text-align:center;color:#888'>ಲೋಡ್ ಆಗುತ್ತಿದೆ...</p>";
-
-  try {
-    const res = await fetch(`${API_BASE}/api/posts`, { cache: "no-store" });
-    const raw = await res.text();
-    let data;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      throw new Error(`HTTP ${res.status}: JSON ಅಲ್ಲದ ಉತ್ತರ ಬಂದಿದೆ`);
-    }
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}: Load ವಿಫಲವಾಯಿತು`);
-
-    const items = Array.isArray(data.posts)
-      ? [...data.posts].sort((a, b) => extractOrderKey(a) - extractOrderKey(b))
-      : [];
-    list.innerHTML = "";
-    if (!items.length) {
-      list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
-      return;
-    }
-
-    items.forEach((item) => {
-      list.appendChild(renderPostCard(item));
-    });
-  } catch (err) {
-    console.error("loadPosts error:", err);
-    list.innerHTML = "<p style='text-align:center;color:#c00'>ಪೋಸ್ಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ</p>";
-  }
+function startEditPost(item) {
+  document.getElementById("editPostId").value = item.id || "";
+  document.getElementById("postText").value = item.text || "";
+  document.getElementById("postPhoto").value = item.photo || "";
+  document.getElementById("formTitle").textContent = "ಪೋಸ್ಟ್ ಎಡಿಟ್ ಮಾಡಿ";
+  document.getElementById("cancelEditBtn").style.display = "inline-block";
+  adminPanel.scrollIntoView({ behavior: "smooth" });
 }
 
-loadPosts();
-</script>
-</body>
-</html>
+function resetForm() {
+  document.getElementById("editPostId").value = "";
+  document.getElementById("post
