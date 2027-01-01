@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 const ALLOWED_ORIGINS = [
   "https://shree-nudi.vercel.app",
   "https://sri-nudi.vercel.app"
@@ -15,50 +17,68 @@ function setCors(req, res) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 }
 
-function parseMaybeJson(val) {
-  if (typeof val !== "string") return val;
-  const trimmed = val.trim();
-  if (!trimmed) return val;
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return val;
-  }
+function base64url(input) {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
 }
 
-function normalizePost(row, fallbackId = "") {
-  const obj = parseMaybeJson(row) || {};
-  let cmts = [];
-  const rawCmts = parseMaybeJson(obj?.cmts);
-  if (Array.isArray(rawCmts)) {
-    cmts = rawCmts;
-  }
+async function getAccessToken(sa) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = base64url(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: "https://www.googleapis.com/auth/datastore",
+      aud: sa.token_uri || "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600
+    })
+  );
 
-  const createdAtMs = Number(obj?.createdAtMs ?? obj?.created_at_ms ?? 0) || 0;
+  const signingInput = `${header}.${claim}`;
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(signingInput);
+  const signature = base64url(signer.sign(sa.private_key));
+  const jwt = `${signingInput}.${signature}`;
 
-  return {
-    id: obj?.id ?? fallbackId,
-    page_no: obj?.page_no ?? obj?.pageNo ?? null,
-    date: obj?.date ?? "",
-    createdAtMs,
-    photo: obj?.photo ?? "",
-    text: obj?.text ?? "",
-    likes: Number(obj?.likes ?? 0) || 0,
-    cmts
-  };
-}
-
-async function upstashCmd(baseUrl, token, command) {
-  const url = `${baseUrl.replace(/\/+$/, "")}/${command.map(encodeURIComponent).join("/")}`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store"
+  const res = await fetch(sa.token_uri || "https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt
+    })
   });
+
   const data = await res.json();
-  if (!res.ok || data?.error) {
-    throw new Error(data?.error || `Upstash HTTP ${res.status}`);
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || "Firestore token ವಿಫಲವಾಯಿತು");
   }
-  return data.result;
+  return data.access_token;
+}
+
+function decodeFirestoreValue(val) {
+  if (!val || typeof val !== "object") return null;
+  if ("stringValue" in val) return val.stringValue;
+  if ("integerValue" in val) return Number(val.integerValue);
+  if ("doubleValue" in val) return Number(val.doubleValue);
+  if ("booleanValue" in val) return Boolean(val.booleanValue);
+  if ("timestampValue" in val) return val.timestampValue;
+  if ("nullValue" in val) return null;
+  if ("arrayValue" in val) {
+    return (val.arrayValue?.values || []).map(decodeFirestoreValue);
+  }
+  if ("mapValue" in val) {
+    const out = {};
+    for (const [k, v] of Object.entries(val.mapValue?.fields || {})) {
+      out[k] = decodeFirestoreValue(v);
+    }
+    return out;
+  }
+  return null;
 }
 
 export default async function handler(req, res) {
@@ -74,36 +94,47 @@ export default async function handler(req, res) {
   }
 
   try {
-    const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-    const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
-
-    if (redisUrl && redisToken) {
-      // 1. ಪೋಸ್ಟ್‌ಗಳು Hash ಆಗಿದ್ದರೆ (HGETALL posts)
-      const hgetall = await upstashCmd(redisUrl, redisToken, ["HGETALL", "posts"]);
-      let posts = [];
-
-      if (Array.isArray(hgetall) && hgetall.length > 0) {
-        for (let i = 0; i < hgetall.length; i += 2) {
-          posts.push(normalizePost(hgetall[i + 1], String(hgetall[i])));
-        }
-      } else {
-        // 2. ಪೋಸ್ಟ್‌ಗಳು String JSON ಆಗಿದ್ದರೆ (GET posts)
-        const rawPosts = await upstashCmd(redisUrl, redisToken, ["GET", "posts"]);
-        const parsed = parseMaybeJson(rawPosts);
-        if (Array.isArray(parsed)) {
-          posts = parsed.map((item, idx) => normalizePost(item, String(idx)));
-        } else if (parsed && typeof parsed === "object") {
-          posts = Object.entries(parsed).map(([k, v]) => normalizePost(v, k));
-        }
-      }
-
-      posts.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-      return res.status(200).json({ posts });
+    const rawSa = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (!rawSa) {
+      return res.status(500).json({ error: "FIREBASE_SERVICE_ACCOUNT ಹೊಂದಿಸಿಲ್ಲ" });
     }
 
-    return res.status(500).json({
-      error: "UPSTASH_REDIS_REST_URL ಅಥವಾ UPSTASH_REDIS_REST_TOKEN ಹೊಂದಿಸಿಲ್ಲ"
+    const sa = JSON.parse(rawSa);
+    const projectId = sa.project_id;
+    const token = await getAccessToken(sa);
+
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/srinudi_posts?pageSize=200`;
+    const fsRes = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store"
     });
+
+    const fsData = await fsRes.json();
+    if (!fsRes.ok) {
+      return res.status(502).json({ error: fsData?.error?.message || `Firestore HTTP ${fsRes.status}` });
+    }
+
+    const docs = Array.isArray(fsData.documents) ? fsData.documents : [];
+    const posts = docs
+      .map((doc) => {
+        const fields = {};
+        for (const [k, v] of Object.entries(doc.fields || {})) {
+          fields[k] = decodeFirestoreValue(v);
+        }
+        const createdAtMs = fields.createdAt ? Date.parse(fields.createdAt) || 0 : 0;
+        return {
+          id: doc.name?.split("/").pop() || "",
+          date: fields.createdAt ? new Date(fields.createdAt).toLocaleString("kn-IN") : "",
+          createdAtMs,
+          photo: fields.photo || "",
+          text: fields.text || "",
+          likes: Number(fields.likes ?? 0) || 0,
+          cmts: Array.isArray(fields.cmts) ? fields.cmts : []
+        };
+      })
+      .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+
+    return res.status(200).json({ posts });
   } catch (err) {
     setCors(req, res);
     console.error("api/posts error:", err);
