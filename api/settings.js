@@ -26,6 +26,18 @@ function initAdmin() {
   });
 }
 
+function parseBody(req) {
+  if (!req.body) return {};
+  if (typeof req.body === "string") {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  return req.body;
+}
+
 async function requireAdmin(req) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
@@ -42,41 +54,48 @@ async function requireAdmin(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  let step = "init";
   try {
     initAdmin();
     const db = getFirestore();
     const docRef = db.collection("settings").doc("site");
 
     if (req.method === "GET") {
+      step = "read_settings";
       const snap = await docRef.get();
       return res.status(200).json({ settings: snap.exists ? snap.data() : {} });
     }
 
     if (req.method === "POST") {
+      step = "verify_admin";
       const authRes = await requireAdmin(req);
       if (!authRes.ok) return res.status(authRes.status).json({ error: authRes.error });
 
-      const { sharadaPhoto = "", cornerPhoto = "" } = req.body || {};
+      step = "write_settings";
+      const body = parseBody(req);
       const payload = {
-        sharadaPhoto: String(sharadaPhoto).trim(),
-        cornerPhoto: String(cornerPhoto).trim(),
+        sharadaPhoto: String(body.sharadaPhoto ?? "").trim(),
+        cornerPhoto: String(body.cornerPhoto ?? "").trim(),
         updatedAt: FieldValue.serverTimestamp()
       };
 
       await docRef.set(payload, { merge: true });
-      return res.status(200).json({ ok: true, settings: payload });
+      return res.status(200).json({
+        ok: true,
+        settings: {
+          sharadaPhoto: payload.sharadaPhoto,
+          cornerPhoto: payload.cornerPhoto
+        }
+      });
     }
 
     return res.status(405).json({ error: "Method Not Allowed" });
   } catch (err) {
-    console.error("api/settings error:", err);
-    return res.status(500).json({ error: err?.message || "Internal Server Error" });
-  }
-}
-  } catch (err) {
-    console.error("api/settings error:", err);
+    console.error("api/settings error:", step, err);
     return res.status(500).json({
       error: err?.message || "Internal Server Error",
+      step,
       code: err?.code || null
     });
   }
+}
