@@ -8,6 +8,14 @@ function base64url(input) {
     .replace(/\//g, "_");
 }
 
+function parseServiceAccount(rawSa) {
+  const parsed = typeof rawSa === "string" ? JSON.parse(rawSa) : rawSa;
+  if (parsed?.private_key && typeof parsed.private_key === "string") {
+    parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+  }
+  return parsed;
+}
+
 async function getAccessToken(sa) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
@@ -169,6 +177,7 @@ export default async function handler(req, res) {
 
     const indexKey = String(req.query?.index || "srinudi:posts:index");
     const dryRun = req.query?.dryRun === "1" || req.query?.dryRun === "true";
+    const overwrite = req.query?.overwrite === "1" || req.query?.overwrite === "true";
     const skipExisting = new Set(["piAhK0KOBPEJW4TfOUJJ"]);
 
     const allItems = await readSortedSetPosts(redisUrl, redisToken, indexKey);
@@ -193,17 +202,28 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "FIREBASE_SERVICE_ACCOUNT missing" });
     }
 
-    const sa = JSON.parse(rawSa);
+    const sa = parseServiceAccount(rawSa);
     const token = await getAccessToken(sa);
-    const projectId = sa.project_id;
+    const projectId = sa.project_id || "shree-nudi";
 
     let written = 0;
+    let skipped = 0;
     const errors = [];
 
     for (const item of items) {
       const safeId = item.id.replace(/[^A-Za-z0-9_-]/g, "_");
       const docId = `redis_${safeId}`;
       const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/srinudi_posts/${encodeURIComponent(docId)}`;
+
+      if (!overwrite) {
+        const checkRes = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (checkRes.ok) {
+          skipped += 1;
+          continue;
+        }
+      }
 
       const fsRes = await fetch(url, {
         method: "PATCH",
@@ -227,6 +247,7 @@ export default async function handler(req, res) {
       indexKey,
       totalInIndex: allItems.length,
       written,
+      skipped,
       errors
     });
   } catch (err) {
