@@ -15,31 +15,50 @@ function setCors(req, res) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 }
 
-function normalizePost(row) {
+function parseMaybeJson(val) {
+  if (typeof val !== "string") return val;
+  const trimmed = val.trim();
+  if (!trimmed) return val;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return val;
+  }
+}
+
+function normalizePost(row, fallbackId = "") {
+  const obj = parseMaybeJson(row) || {};
   let cmts = [];
-  if (Array.isArray(row?.cmts)) {
-    cmts = row.cmts;
-  } else if (typeof row?.cmts === "string" && row.cmts.trim()) {
-    try {
-      const parsed = JSON.parse(row.cmts);
-      cmts = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      cmts = [];
-    }
+  const rawCmts = parseMaybeJson(obj?.cmts);
+  if (Array.isArray(rawCmts)) {
+    cmts = rawCmts;
   }
 
-  const createdAtMs = Number(row?.createdAtMs ?? row?.created_at_ms ?? 0) || 0;
+  const createdAtMs = Number(obj?.createdAtMs ?? obj?.created_at_ms ?? 0) || 0;
 
   return {
-    id: row?.id ?? "",
-    page_no: row?.page_no ?? row?.pageNo ?? null,
-    date: row?.date ?? "",
+    id: obj?.id ?? fallbackId,
+    page_no: obj?.page_no ?? obj?.pageNo ?? null,
+    date: obj?.date ?? "",
     createdAtMs,
-    photo: row?.photo ?? "",
-    text: row?.text ?? "",
-    likes: Number(row?.likes ?? 0) || 0,
+    photo: obj?.photo ?? "",
+    text: obj?.text ?? "",
+    likes: Number(obj?.likes ?? 0) || 0,
     cmts
   };
+}
+
+async function upstashCmd(baseUrl, token, command) {
+  const url = `${baseUrl.replace(/\/+$/, "")}/${command.map(encodeURIComponent).join("/")}`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store"
+  });
+  const data = await res.json();
+  if (!res.ok || data?.error) {
+    throw new Error(data?.error || `Upstash HTTP ${res.status}`);
+  }
+  return data.result;
 }
 
 export default async function handler(req, res) {
@@ -55,79 +74,35 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 1. Cloudflare D1 (REST API)
-    const cfAccountId = process.env.CF_ACCOUNT_ID;
-    const cfDbId = process.env.CF_D1_DATABASE_ID;
-    const cfToken = process.env.CF_API_TOKEN;
+    const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 
-    if (cfAccountId && cfDbId && cfToken) {
-      const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/d1/database/${cfDbId}/query`;
-      const cfRes = await fetch(cfUrl, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${cfToken}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          sql: "SELECT * FROM posts ORDER BY createdAtMs ASC"
-        })
-      });
+    if (redisUrl && redisToken) {
+      // 1. ಪೋಸ್ಟ್‌ಗಳು Hash ಆಗಿದ್ದರೆ (HGETALL posts)
+      const hgetall = await upstashCmd(redisUrl, redisToken, ["HGETALL", "posts"]);
+      let posts = [];
 
-      const rawText = await cfRes.text();
-      let cfData;
-      try {
-        cfData = JSON.parse(rawText);
-      } catch {
-        setCors(req, res);
-        return res.status(502).json({
-          error: `Cloudflare D1 HTTP ${cfRes.status}: JSON ಅಲ್ಲದ ಉತ್ತರ`
-        });
+      if (Array.isArray(hgetall) && hgetall.length > 0) {
+        for (let i = 0; i < hgetall.length; i += 2) {
+          posts.push(normalizePost(hgetall[i + 1], String(hgetall[i])));
+        }
+      } else {
+        // 2. ಪೋಸ್ಟ್‌ಗಳು String JSON ಆಗಿದ್ದರೆ (GET posts)
+        const rawPosts = await upstashCmd(redisUrl, redisToken, ["GET", "posts"]);
+        const parsed = parseMaybeJson(rawPosts);
+        if (Array.isArray(parsed)) {
+          posts = parsed.map((item, idx) => normalizePost(item, String(idx)));
+        } else if (parsed && typeof parsed === "object") {
+          posts = Object.entries(parsed).map(([k, v]) => normalizePost(v, k));
+        }
       }
 
-      if (!cfRes.ok || cfData?.success === false) {
-        setCors(req, res);
-        return res.status(502).json({
-          error: cfData?.errors?.[0]?.message || "Cloudflare D1 query ವಿಫಲವಾಯಿತು"
-        });
-      }
-
-      const rows = cfData?.result?.[0]?.results || [];
-      const posts = rows.map((row) => normalizePost(row));
+      posts.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
       return res.status(200).json({ posts });
     }
 
-    // 2. Firebase Realtime Database
-    const fbBaseUrl = process.env.FIREBASE_DB_URL;
-    if (fbBaseUrl) {
-      const cleanBase = fbBaseUrl.replace(/\/+$/, "");
-      const fbSecret = process.env.FIREBASE_DB_SECRET;
-      const fbUrl = fbSecret
-        ? `${cleanBase}/posts.json?auth=${encodeURIComponent(fbSecret)}`
-        : `${cleanBase}/posts.json`;
-
-      const fbRes = await fetch(fbUrl, { cache: "no-store" });
-      if (!fbRes.ok) {
-        setCors(req, res);
-        return res.status(502).json({ error: `Firebase HTTP ${fbRes.status}` });
-      }
-
-      const raw = await fbRes.json();
-      const list = Array.isArray(raw)
-        ? raw.filter(Boolean)
-        : raw && typeof raw === "object"
-          ? Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }))
-          : [];
-
-      const posts = list
-        .map((row) => normalizePost(row))
-        .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-
-      return res.status(200).json({ posts });
-    }
-
-    setCors(req, res);
     return res.status(500).json({
-      error: "Environment variables ಹೊಂದಿಸಿಲ್ಲ (CF_ACCOUNT_ID/CF_D1_DATABASE_ID/CF_API_TOKEN ಅಥವಾ FIREBASE_DB_URL)"
+      error: "UPSTASH_REDIS_REST_URL ಅಥವಾ UPSTASH_REDIS_REST_TOKEN ಹೊಂದಿಸಿಲ್ಲ"
     });
   } catch (err) {
     setCors(req, res);
