@@ -314,4 +314,158 @@ function startEditPost(item) {
 
 function resetForm() {
   document.getElementById("editPostId").value = "";
-  document.getElementById("post
+  document.getElementById("postText").value = "";
+  document.getElementById("postPhoto").value = "";
+  document.getElementById("formTitle").textContent = "ಹೊಸ ಪೋಸ್ಟ್ ಪ್ರಕಟಿಸಿ";
+  document.getElementById("cancelEditBtn").style.display = "none";
+}
+
+async function likePost(id, btn) {
+  try {
+    const res = await fetch(`${API_BASE}/api/posts/${encodeURIComponent(id)}/like`, { method: "POST" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (typeof data.likes === "number") btn.textContent = `❤️ ${data.likes}`;
+  } catch (err) {
+    console.error("likePost error:", err);
+  }
+}
+
+async function deletePost(id) {
+  if (!isAdmin) return;
+  if (!confirm("ಈ ಪೋಸ್ಟ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?")) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/posts?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: await authHeaders()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    setStatus("ಪೋಸ್ಟ್ ಅಳಿಸಲಾಗಿದೆ.");
+    await loadPosts();
+  } catch (err) {
+    setStatus(`ಅಳಿಸಲು ಆಗಲಿಲ್ಲ: ${err.message}`, true);
+  }
+}
+
+document.getElementById("savePostBtn").addEventListener("click", async () => {
+  if (!isAdmin) return setStatus("ಅಡ್ಮಿನ್ ಲಾಗಿನ್ ಅಗತ್ಯವಿದೆ.", true);
+  const id = document.getElementById("editPostId").value.trim();
+  const text = document.getElementById("postText").value.trim();
+  const photo = document.getElementById("postPhoto").value.trim();
+  if (!text && !photo) return setStatus("ಬರಹ ಅಥವಾ ಫೋಟೋ ಲಿಂಕ್ ಹಾಕಿ.", true);
+
+  setStatus("ಸೇವ್ ಆಗುತ್ತಿದೆ...");
+  try {
+    const method = id ? "PUT" : "POST";
+    const res = await fetch(`${API_BASE}/api/posts`, {
+      method,
+      headers: await authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(id ? { id, text, photo } : { text, photo })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    resetForm();
+    setStatus("ಯಶಸ್ವಿಯಾಗಿ ಸೇವ್ ಆಗಿದೆ!");
+    await loadPosts();
+  } catch (err) {
+    setStatus(`ಸೇವ್ ಆಗಲಿಲ್ಲ: ${err.message}`, true);
+  }
+});
+
+document.getElementById("cancelEditBtn").addEventListener("click", resetForm);
+
+document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+  if (!isAdmin) return setStatus("ಅಡ್ಮಿನ್ ಲಾಗಿನ್ ಅಗತ್ಯವಿದೆ.", true);
+  const sharadaPhoto = document.getElementById("sharadaInput").value.trim();
+  const cornerPhoto = document.getElementById("cornerInput").value.trim();
+  setStatus("ಸೆಟ್ಟಿಂಗ್ಸ್ ಸೇವ್ ಆಗುತ್ತಿದೆ...");
+  try {
+    const res = await fetch(`${API_BASE}/api/settings`, {
+      method: "POST",
+      headers: await authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ sharadaPhoto, cornerPhoto })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    applyHeaderPhotos({ sharadaPhoto, cornerPhoto });
+    setStatus("ಹೆಡರ್ ಫೋಟೋಗಳು ಸೇವ್ ಆಗಿವೆ.");
+  } catch (err) {
+    setStatus(`ಸೆಟ್ಟಿಂಗ್ಸ್ ಸೇವ್ ಆಗಲಿಲ್ಲ: ${err.message}`, true);
+  }
+});
+
+loginBtn.addEventListener("click", async () => {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    console.error("Login error:", err);
+    setStatus("Google ಲಾಗಿನ್ ವಿಫಲವಾಯಿತು.", true);
+  }
+});
+
+logoutBtn.addEventListener("click", async () => {
+  await signOut(auth);
+  resetForm();
+});
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  isAdmin = Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+
+  document.body.classList.toggle("is-admin", isAdmin);
+  document.body.classList.toggle("locked", !isAdmin);
+  adminPanel.classList.toggle("active", isAdmin);
+
+  if (user) {
+    authUserEl.textContent = isAdmin ? `ಅಡ್ಮಿನ್: ${user.email}` : `${user.email} (ಅನುಮತಿ ಇಲ್ಲ)`;
+    loginBtn.style.display = "none";
+    logoutBtn.style.display = "inline-block";
+    currentIdToken = await user.getIdToken();
+  } else {
+    authUserEl.textContent = "";
+    loginBtn.style.display = "inline-block";
+    logoutBtn.style.display = "none";
+    currentIdToken = "";
+  }
+});
+
+async function loadPosts() {
+  const list = document.getElementById("postsList");
+  list.innerHTML = "<p style='text-align:center;color:#888'>ಲೋಡ್ ಆಗುತ್ತಿದೆ...</p>";
+
+  try {
+    const res = await fetch(`${API_BASE}/api/posts`, { cache: "no-store" });
+    const raw = await res.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(`HTTP ${res.status}: JSON ಅಲ್ಲದ ಉತ್ತರ ಬಂದಿದೆ`);
+    }
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}: Load ವಿಫಲವಾಯಿತು`);
+
+    if (data.settings) applyHeaderPhotos(data.settings);
+
+    postsCache = Array.isArray(data.posts)
+      ? [...data.posts].sort((a, b) => extractOrderKey(a) - extractOrderKey(b))
+      : [];
+    list.innerHTML = "";
+    if (!postsCache.length) {
+      list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
+      return;
+    }
+
+    postsCache.forEach((item) => {
+      list.appendChild(renderPostCard(item));
+    });
+  } catch (err) {
+    console.error("loadPosts error:", err);
+    list.innerHTML = "<p style='text-align:center;color:#c00'>ಪೋಸ್ಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ</p>";
+  }
+}
+
+loadPosts();
+</script>
+</body>
+</html>
