@@ -67,16 +67,69 @@ async function upstashCmd(baseUrl, token, command) {
   return data.result;
 }
 
-function toFirestoreFields(post, docId) {
-  const createdAtMs =
-    Number(post?.createdAtMs ?? post?.created_at_ms ?? 0) ||
-    (post?.createdAt ? Date.parse(post.createdAt) : 0) ||
-    Date.now();
+function hashToObject(arr) {
+  if (!Array.isArray(arr) || arr.length === 0) return null;
+  const obj = {};
+  for (let i = 0; i < arr.length; i += 2) {
+    obj[String(arr[i])] = parseMaybeJson(arr[i + 1]);
+  }
+  return obj;
+}
 
-  const cmts = Array.isArray(parseMaybeJson(post?.cmts)) ? parseMaybeJson(post.cmts) : [];
+async function readSortedSetPosts(redisUrl, redisToken, indexKey) {
+  const rawIndex = await upstashCmd(redisUrl, redisToken, ["ZRANGE", indexKey, "0", "-1", "WITHSCORES"]);
+  const entries = [];
+
+  if (Array.isArray(rawIndex)) {
+    for (let i = 0; i < rawIndex.length; i += 2) {
+      entries.push({ id: String(rawIndex[i]), score: Number(rawIndex[i + 1]) || 0 });
+    }
+  }
+
+  const items = [];
+  for (const entry of entries) {
+    const postKey = `srinudi:post:${entry.id}`;
+    let rawPost = await upstashCmd(redisUrl, redisToken, ["GET", postKey]);
+    let post = parseMaybeJson(rawPost);
+
+    if (!post || typeof post !== "object") {
+      const h = await upstashCmd(redisUrl, redisToken, ["HGETALL", postKey]);
+      post = hashToObject(h) || { text: String(rawPost ?? "") };
+    }
+
+    const rawLikes = await upstashCmd(redisUrl, redisToken, ["GET", `${postKey}:likes`]).catch(() => null);
+    const rawCmts = await upstashCmd(redisUrl, redisToken, ["GET", `${postKey}:cmts`]).catch(() => null);
+    const parsedCmts = parseMaybeJson(rawCmts);
+
+    const scoreMs = entry.score >= 1_000_000_000_000 ? entry.score : 0;
+    const createdAtMs =
+      Number(post?.createdAtMs ?? post?.created_at_ms ?? scoreMs ?? 0) ||
+      (post?.createdAt ? Date.parse(post.createdAt) : 0) ||
+      0;
+
+    items.push({
+      id: entry.id,
+      score: entry.score,
+      post: {
+        ...post,
+        createdAtMs,
+        likes: Number(post?.likes ?? rawLikes ?? 0) || 0,
+        cmts: Array.isArray(post?.cmts) ? post.cmts : Array.isArray(parsedCmts) ? parsedCmts : []
+      }
+    });
+  }
+
+  return items;
+}
+
+function toFirestoreFields(id, score, post, docId) {
+  const createdAtMs = Number(post?.createdAtMs || 0) || Date.now();
+  const cmts = Array.isArray(post?.cmts) ? post.cmts : [];
 
   return {
     id: { stringValue: docId },
+    redisId: { stringValue: id },
+    redisScore: { integerValue: String(Math.trunc(score || 0)) },
     createdAt: { timestampValue: new Date(createdAtMs).toISOString() },
     createdAtMs: { integerValue: String(createdAtMs) },
     text: { stringValue: String(post?.text ?? "") },
@@ -92,69 +145,11 @@ function toFirestoreFields(post, docId) {
   };
 }
 
-function makeDocId(rawKey, post) {
-  const candidate = String(post?.id || rawKey || "").trim();
-  if (candidate && /^[A-Za-z0-9_-]{1,120}$/.test(candidate)) {
-    return `redis_${candidate}`;
-  }
-  const hash = crypto
-    .createHash("sha1")
-    .update(JSON.stringify({ k: rawKey, t: post?.text || "", d: post?.createdAtMs || "" }))
-    .digest("hex")
-    .slice(0, 20);
-  return `redis_${hash}`;
-}
-
-async function readRedisPosts(redisUrl, redisToken, keyName) {
-  // 1. Hash ಆಗಿದ್ದರೆ
-  const hgetall = await upstashCmd(redisUrl, redisToken, ["HGETALL", keyName]);
-  if (Array.isArray(hgetall) && hgetall.length > 0) {
-    const out = [];
-    for (let i = 0; i < hgetall.length; i += 2) {
-      const k = String(hgetall[i]);
-      const obj = parseMaybeJson(hgetall[i + 1]);
-      out.push({ key: k, post: typeof obj === "object" && obj ? obj : { text: String(obj ?? "") } });
-    }
-    return { source: `HGETALL ${keyName}`, items: out };
-  }
-
-  // 2. String JSON ಆಗಿದ್ದರೆ
-  const raw = await upstashCmd(redisUrl, redisToken, ["GET", keyName]);
-  const parsed = parseMaybeJson(raw);
-  if (Array.isArray(parsed)) {
-    return {
-      source: `GET ${keyName} (array)`,
-      items: parsed.map((p, idx) => ({ key: String(idx), post: typeof p === "object" && p ? p : { text: String(p ?? "") } }))
-    };
-  }
-  if (parsed && typeof parsed === "object") {
-    return {
-      source: `GET ${keyName} (object)`,
-      items: Object.entries(parsed).map(([k, v]) => ({ key: k, post: typeof v === "object" && v ? v : { text: String(v ?? "") } }))
-    };
-  }
-
-  // 3. List ಆಗಿದ್ದರೆ
-  const list = await upstashCmd(redisUrl, redisToken, ["LRANGE", keyName, "0", "-1"]);
-  if (Array.isArray(list) && list.length > 0) {
-    return {
-      source: `LRANGE ${keyName}`,
-      items: list.map((item, idx) => {
-        const obj = parseMaybeJson(item);
-        return { key: String(idx), post: typeof obj === "object" && obj ? obj : { text: String(obj ?? "") } };
-      })
-    };
-  }
-
-  return { source: keyName, items: [] };
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST" && req.method !== "GET") {
     return res.status(405).json({ error: "Method Not Allowed" });
   }
 
-  // ಸರಳ ರಕ್ಷಣೆ: IMPORT_SECRET env ಇದ್ದರೆ ಮಾತ್ರ ಅನುಮತಿ
   const secret = process.env.IMPORT_SECRET;
   if (secret) {
     const provided = req.headers["x-import-secret"] || req.query?.secret;
@@ -171,22 +166,31 @@ export default async function handler(req, res) {
     if (!redisUrl || !redisToken) {
       return res.status(500).json({ error: "Upstash env variables missing" });
     }
-    if (!rawSa) {
-      return res.status(500).json({ error: "FIREBASE_SERVICE_ACCOUNT missing" });
-    }
 
-    const keyName = String(req.query?.key || "posts");
+    const indexKey = String(req.query?.index || "srinudi:posts:index");
     const dryRun = req.query?.dryRun === "1" || req.query?.dryRun === "true";
+    const skipExisting = new Set(["piAhK0KOBPEJW4TfOUJJ"]);
 
-    const { source, items } = await readRedisPosts(redisUrl, redisToken, keyName);
+    const allItems = await readSortedSetPosts(redisUrl, redisToken, indexKey);
+    const items = allItems.filter((x) => !skipExisting.has(x.id));
 
     if (dryRun) {
       return res.status(200).json({
         dryRun: true,
-        source,
-        count: items.length,
+        indexKey,
+        totalInIndex: allItems.length,
+        skippedExisting: allItems.length - items.length,
+        toImportCount: items.length,
         sample: items.slice(0, 3)
       });
+    }
+
+    if (req.method !== "POST") {
+      return res.status(400).json({ error: "ಬರೆಯಲು POST ಬಳಸಿ (ಅಥವಾ ?dryRun=1 ಹಾಕಿ)" });
+    }
+
+    if (!rawSa) {
+      return res.status(500).json({ error: "FIREBASE_SERVICE_ACCOUNT missing" });
     }
 
     const sa = JSON.parse(rawSa);
@@ -196,8 +200,9 @@ export default async function handler(req, res) {
     let written = 0;
     const errors = [];
 
-    for (const { key, post } of items) {
-      const docId = makeDocId(key, post);
+    for (const item of items) {
+      const safeId = item.id.replace(/[^A-Za-z0-9_-]/g, "_");
+      const docId = `redis_${safeId}`;
       const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/srinudi_posts/${encodeURIComponent(docId)}`;
 
       const fsRes = await fetch(url, {
@@ -206,7 +211,7 @@ export default async function handler(req, res) {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ fields: toFirestoreFields(post, docId) })
+        body: JSON.stringify({ fields: toFirestoreFields(item.id, item.score, item.post, docId) })
       });
 
       if (fsRes.ok) {
@@ -219,8 +224,8 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       dryRun: false,
-      source,
-      totalRead: items.length,
+      indexKey,
+      totalInIndex: allItems.length,
       written,
       errors
     });
