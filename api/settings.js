@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "manjulachandumanjulachandu@gmail.com").toLowerCase();
+const MAX_PHOTO_CHARS = 800_000;
 
 function initAdmin() {
   if (getApps().length) return;
@@ -43,18 +44,26 @@ async function requireAdmin(req) {
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return { ok: false, status: 401, error: "Missing Bearer token" };
 
-  initAdmin();
-  const decoded = await getAuth().verifyIdToken(token);
-  const email = (decoded.email || "").toLowerCase();
-  if (!email || email !== ADMIN_EMAIL) {
-    return { ok: false, status: 403, error: "Forbidden: admin access only" };
+  try {
+    const decoded = await getAuth().verifyIdToken(token);
+    const email = (decoded.email || "").toLowerCase();
+    if (!email || email !== ADMIN_EMAIL) {
+      return { ok: false, status: 403, error: "Forbidden: admin access only" };
+    }
+    return { ok: true, decoded };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 401,
+      error: `Invalid auth token: ${err?.code || err?.message || "verify failed"}`
+    };
   }
-  return { ok: true, decoded };
 }
 
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   let step = "init";
+
   try {
     initAdmin();
     const db = getFirestore();
@@ -63,28 +72,59 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       step = "read_settings";
       const snap = await docRef.get();
-      return res.status(200).json({ settings: snap.exists ? snap.data() : {} });
+      const data = snap.exists ? snap.data() || {} : {};
+      return res.status(200).json({
+        settings: {
+          sharadaPhoto: String(data.sharadaPhoto ?? ""),
+          cornerPhoto: String(data.cornerPhoto ?? "")
+        }
+      });
     }
 
     if (req.method === "POST") {
       step = "verify_admin";
       const authRes = await requireAdmin(req);
-      if (!authRes.ok) return res.status(authRes.status).json({ error: authRes.error });
+      if (!authRes.ok) {
+        return res.status(authRes.status).json({ error: authRes.error, step });
+      }
+
+      step = "parse_payload";
+      const body = parseBody(req);
+      const payload = { updatedAt: FieldValue.serverTimestamp() };
+
+      if (Object.prototype.hasOwnProperty.call(body, "sharadaPhoto")) {
+        const val = String(body.sharadaPhoto ?? "").trim();
+        if (val.length > MAX_PHOTO_CHARS) {
+          return res.status(413).json({
+            error: "sharadaPhoto ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ; ಸಣ್ಣ ಫೋಟೋ ಅಥವಾ URL ಬಳಸಿ",
+            step
+          });
+        }
+        payload.sharadaPhoto = val;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(body, "cornerPhoto")) {
+        const val = String(body.cornerPhoto ?? "").trim();
+        if (val.length > MAX_PHOTO_CHARS) {
+          return res.status(413).json({
+            error: "cornerPhoto ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ; ಸಣ್ಣ ಫೋಟೋ ಅಥವಾ URL ಬಳಸಿ",
+            step
+          });
+        }
+        payload.cornerPhoto = val;
+      }
 
       step = "write_settings";
-      const body = parseBody(req);
-      const payload = {
-        sharadaPhoto: String(body.sharadaPhoto ?? "").trim(),
-        cornerPhoto: String(body.cornerPhoto ?? "").trim(),
-        updatedAt: FieldValue.serverTimestamp()
-      };
-
       await docRef.set(payload, { merge: true });
+
+      const updatedSnap = await docRef.get();
+      const updated = updatedSnap.exists ? updatedSnap.data() || {} : {};
+
       return res.status(200).json({
         ok: true,
         settings: {
-          sharadaPhoto: payload.sharadaPhoto,
-          cornerPhoto: payload.cornerPhoto
+          sharadaPhoto: String(updated.sharadaPhoto ?? ""),
+          cornerPhoto: String(updated.cornerPhoto ?? "")
         }
       });
     }
