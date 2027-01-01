@@ -64,6 +64,33 @@ const MASTER_ORIGIN = "https://sri-nudi.vercel.app";
 const API_BASE = MASTER_ORIGIN;
 const megaBlobCache = new Map();
 
+function extractOrderKey(item, fallbackIndex) {
+  const pageNo = Number(item?.page_no ?? item?.pageNo);
+  if (Number.isFinite(pageNo) && pageNo > 0) return { tier: 0, value: pageNo, index: fallbackIndex };
+
+  const createdMs = Number(item?.createdAtMs ?? item?.created_at_ms);
+  if (Number.isFinite(createdMs) && createdMs > 0) return { tier: 1, value: createdMs, index: fallbackIndex };
+
+  const updatedTime = Date.parse(item?.updated_at || item?.created_at || "");
+  if (Number.isFinite(updatedTime) && updatedTime > 0) return { tier: 1, value: updatedTime, index: fallbackIndex };
+
+  const idMatch = String(item?.id || "").match(/(\d+)$/);
+  if (idMatch) return { tier: 2, value: Number(idMatch[1]), index: fallbackIndex };
+
+  return { tier: 3, value: fallbackIndex, index: fallbackIndex };
+}
+
+function sortPostsChronologically(items) {
+  return items
+    .map((item, idx) => ({ item, key: extractOrderKey(item, idx) }))
+    .sort((a, b) => {
+      if (a.key.tier !== b.key.tier) return a.key.tier - b.key.tier;
+      if (a.key.value !== b.key.value) return a.key.value - b.key.value;
+      return a.key.index - b.key.index;
+    })
+    .map((entry) => entry.item);
+}
+
 async function loadMegaPostPhoto(megaUrl, imgEl) {
   if (!megaUrl || !imgEl) return;
   const cleanUrl = megaUrl.trim();
@@ -153,7 +180,7 @@ async function loadPosts() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Load ವಿಫಲವಾಯಿತು");
 
-    const items = Array.isArray(data.posts) ? data.posts : [];
+    const items = Array.isArray(data.posts) ? sortPostsChronologically(data.posts) : [];
     list.innerHTML = "";
     if (!items.length) {
       list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
