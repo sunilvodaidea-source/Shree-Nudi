@@ -132,11 +132,14 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-// ನಿಮ್ಮ Firebase Web Config ಇಲ್ಲಿ ಹಾಕಿ
 const FIREBASE_CONFIG = {
-  apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID"
+  apiKey: "AIzaSyCCBLc4g77ckZM72jMvYzClgZ8sODJsUsk",
+  authDomain: "shree-nudi.firebaseapp.com",
+  projectId: "shree-nudi",
+  storageBucket: "shree-nudi.firebasestorage.app",
+  messagingSenderId: "647307346966",
+  appId: "1:647307346966:web:fa66f6750f75484f9ee137",
+  measurementId: "G-LRMRK36GBB"
 };
 
 const ADMIN_EMAIL = "manjulachandumanjulachandu@gmail.com";
@@ -172,7 +175,6 @@ function extractOrderKey(item) {
 
 function formatPostDate(item) {
   const ms = extractOrderKey(item);
-  // 1/1/1970 ತಪ್ಪಿಸಲು: 1971 ಕ್ಕಿಂತ ಹಳೆಯ timestamp ಇದ್ದರೆ ಸರಣಿ ಕ್ರಮ ತೋರಿಸಿ
   if (!ms || ms < 31536000000) {
     const m = String(item?.id || "").match(/(\d+)$/);
     return m ? `ಸರಣಿ #${Number(m[1]) + 1}` : "ಸಂಗ್ರಹ ಬರಹ";
@@ -234,238 +236,4 @@ function applyHeaderPhotos(settings = {}) {
     cornerImg.src = settings.cornerPhoto;
     cornerImg.style.display = "block";
   }
-  document.getElementById("sharadaInput").value = settings.sharadaPhoto || "";
-  document.getElementById("cornerInput").value = settings.cornerPhoto || "";
-}
-
-function renderPostCard(item) {
-  const postDiv = document.createElement("div");
-  postDiv.className = "post";
-
-  const headEl = document.createElement("div");
-  headEl.className = "post-head";
-
-  const dateEl = document.createElement("div");
-  dateEl.className = "post-date";
-  dateEl.textContent = formatPostDate(item);
-
-  const adminBtns = document.createElement("div");
-  adminBtns.className = "post-admin-btns";
-
-  const editBtn = document.createElement("button");
-  editBtn.className = "btn";
-  editBtn.type = "button";
-  editBtn.textContent = "ಎಡಿಟ್";
-  editBtn.addEventListener("click", () => startEditPost(item));
-
-  const delBtn = document.createElement("button");
-  delBtn.className = "btn btn-danger";
-  delBtn.type = "button";
-  delBtn.textContent = "ಅಳಿಸಿ";
-  delBtn.addEventListener("click", () => deletePost(item.id));
-
-  adminBtns.append(editBtn, delBtn);
-  headEl.append(dateEl, adminBtns);
-
-  const photoEl = document.createElement("div");
-  photoEl.className = "post-photo";
-  if (item.photo) {
-    const img = document.createElement("img");
-    img.alt = "ಲೋಡ್ ಆಗುತ್ತಿದೆ...";
-    photoEl.appendChild(img);
-    loadMegaPostPhoto(item.photo, img);
-  }
-
-  const textEl = document.createElement("div");
-  textEl.className = "post-text";
-  textEl.textContent = item.text || "";
-
-  const actionsEl = document.createElement("div");
-  actionsEl.className = "actions";
-  const likeBtn = document.createElement("button");
-  likeBtn.className = "like-btn";
-  likeBtn.type = "button";
-  likeBtn.textContent = `❤️ ${item.likes || 0}`;
-  likeBtn.addEventListener("click", () => likePost(item.id, likeBtn));
-  actionsEl.appendChild(likeBtn);
-
-  const cmtList = document.createElement("div");
-  cmtList.className = "cmt-list";
-  if (Array.isArray(item.cmts)) {
-    item.cmts.forEach((c) => {
-      const div = document.createElement("div");
-      div.textContent = typeof c === "string" ? c : (c.text || "");
-      cmtList.appendChild(div);
-    });
-  }
-
-  postDiv.append(headEl, photoEl, textEl, actionsEl, cmtList);
-  return postDiv;
-}
-
-function startEditPost(item) {
-  document.getElementById("editPostId").value = item.id || "";
-  document.getElementById("postText").value = item.text || "";
-  document.getElementById("postPhoto").value = item.photo || "";
-  document.getElementById("formTitle").textContent = "ಪೋಸ್ಟ್ ಎಡಿಟ್ ಮಾಡಿ";
-  document.getElementById("cancelEditBtn").style.display = "inline-block";
-  adminPanel.scrollIntoView({ behavior: "smooth" });
-}
-
-function resetForm() {
-  document.getElementById("editPostId").value = "";
-  document.getElementById("postText").value = "";
-  document.getElementById("postPhoto").value = "";
-  document.getElementById("formTitle").textContent = "ಹೊಸ ಪೋಸ್ಟ್ ಪ್ರಕಟಿಸಿ";
-  document.getElementById("cancelEditBtn").style.display = "none";
-}
-
-async function likePost(id, btn) {
-  try {
-    const res = await fetch(`${API_BASE}/api/posts/${encodeURIComponent(id)}/like`, { method: "POST" });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (typeof data.likes === "number") btn.textContent = `❤️ ${data.likes}`;
-  } catch (err) {
-    console.error("likePost error:", err);
-  }
-}
-
-async function deletePost(id) {
-  if (!isAdmin) return;
-  if (!confirm("ಈ ಪೋಸ್ಟ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?")) return;
-  try {
-    const res = await fetch(`${API_BASE}/api/posts?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: await authHeaders()
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    setStatus("ಪೋಸ್ಟ್ ಅಳಿಸಲಾಗಿದೆ.");
-    await loadPosts();
-  } catch (err) {
-    setStatus(`ಅಳಿಸಲು ಆಗಲಿಲ್ಲ: ${err.message}`, true);
-  }
-}
-
-document.getElementById("savePostBtn").addEventListener("click", async () => {
-  if (!isAdmin) return setStatus("ಅಡ್ಮಿನ್ ಲಾಗಿನ್ ಅಗತ್ಯವಿದೆ.", true);
-  const id = document.getElementById("editPostId").value.trim();
-  const text = document.getElementById("postText").value.trim();
-  const photo = document.getElementById("postPhoto").value.trim();
-  if (!text && !photo) return setStatus("ಬರಹ ಅಥವಾ ಫೋಟೋ ಲಿಂಕ್ ಹಾಕಿ.", true);
-
-  setStatus("ಸೇವ್ ಆಗುತ್ತಿದೆ...");
-  try {
-    const method = id ? "PUT" : "POST";
-    const res = await fetch(`${API_BASE}/api/posts`, {
-      method,
-      headers: await authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(id ? { id, text, photo } : { text, photo })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    resetForm();
-    setStatus("ಯಶಸ್ವಿಯಾಗಿ ಸೇವ್ ಆಗಿದೆ!");
-    await loadPosts();
-  } catch (err) {
-    setStatus(`ಸೇವ್ ಆಗಲಿಲ್ಲ: ${err.message}`, true);
-  }
-});
-
-document.getElementById("cancelEditBtn").addEventListener("click", resetForm);
-
-document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
-  if (!isAdmin) return setStatus("ಅಡ್ಮಿನ್ ಲಾಗಿನ್ ಅಗತ್ಯವಿದೆ.", true);
-  const sharadaPhoto = document.getElementById("sharadaInput").value.trim();
-  const cornerPhoto = document.getElementById("cornerInput").value.trim();
-  setStatus("ಸೆಟ್ಟಿಂಗ್ಸ್ ಸೇವ್ ಆಗುತ್ತಿದೆ...");
-  try {
-    const res = await fetch(`${API_BASE}/api/settings`, {
-      method: "POST",
-      headers: await authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ sharadaPhoto, cornerPhoto })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    applyHeaderPhotos({ sharadaPhoto, cornerPhoto });
-    setStatus("ಹೆಡರ್ ಫೋಟೋಗಳು ಸೇವ್ ಆಗಿವೆ.");
-  } catch (err) {
-    setStatus(`ಸೆಟ್ಟಿಂಗ್ಸ್ ಸೇವ್ ಆಗಲಿಲ್ಲ: ${err.message}`, true);
-  }
-});
-
-loginBtn.addEventListener("click", async () => {
-  try {
-    await signInWithPopup(auth, provider);
-  } catch (err) {
-    console.error("Login error:", err);
-    setStatus("Google ಲಾಗಿನ್ ವಿಫಲವಾಯಿತು.", true);
-  }
-});
-
-logoutBtn.addEventListener("click", async () => {
-  await signOut(auth);
-  resetForm();
-});
-
-onAuthStateChanged(auth, async (user) => {
-  currentUser = user;
-  isAdmin = Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
-
-  document.body.classList.toggle("is-admin", isAdmin);
-  document.body.classList.toggle("locked", !isAdmin);
-  adminPanel.classList.toggle("active", isAdmin);
-
-  if (user) {
-    authUserEl.textContent = isAdmin ? `ಅಡ್ಮಿನ್: ${user.email}` : `${user.email} (ಅನುಮತಿ ಇಲ್ಲ)`;
-    loginBtn.style.display = "none";
-    logoutBtn.style.display = "inline-block";
-    currentIdToken = await user.getIdToken();
-  } else {
-    authUserEl.textContent = "";
-    loginBtn.style.display = "inline-block";
-    logoutBtn.style.display = "none";
-    currentIdToken = "";
-  }
-});
-
-async function loadPosts() {
-  const list = document.getElementById("postsList");
-  list.innerHTML = "<p style='text-align:center;color:#888'>ಲೋಡ್ ಆಗುತ್ತಿದೆ...</p>";
-
-  try {
-    const res = await fetch(`${API_BASE}/api/posts`, { cache: "no-store" });
-    const raw = await res.text();
-    let data;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      throw new Error(`HTTP ${res.status}: JSON ಅಲ್ಲದ ಉತ್ತರ ಬಂದಿದೆ`);
-    }
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}: Load ವಿಫಲವಾಯಿತು`);
-
-    if (data.settings) applyHeaderPhotos(data.settings);
-
-    postsCache = Array.isArray(data.posts)
-      ? [...data.posts].sort((a, b) => extractOrderKey(a) - extractOrderKey(b))
-      : [];
-    list.innerHTML = "";
-    if (!postsCache.length) {
-      list.innerHTML = "<p style='text-align:center;color:#888'>ಯಾವುದೇ ಪೋಸ್ಟ್ ಇಲ್ಲ</p>";
-      return;
-    }
-
-    postsCache.forEach((item) => {
-      list.appendChild(renderPostCard(item));
-    });
-  } catch (err) {
-    console.error("loadPosts error:", err);
-    list.innerHTML = "<p style='text-align:center;color:#c00'>ಪೋಸ್ಟ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ</p>";
-  }
-}
-
-loadPosts();
-</script>
-</body>
-</html>
+  document.getElementById("sharadaInput").value = settings.sharada
